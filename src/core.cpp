@@ -3,7 +3,8 @@
 #include <stdexcept>
 
 #define MAX_ALLOWED_ANGULAR_SPEED 5.f // rad/s
-#define PRE_MATCH_MOTION_TIMEOUT 1.0 // s without strat_movement before cutting pre-match motion
+// Time without strat_movement before cutting pre-match motion
+#define PRE_MATCH_MOTION_TIMEOUT std::chrono::seconds(1)
 
 #include "lidarStrat.h"
 #define UPDATE_RATE 10
@@ -61,8 +62,8 @@ void Core::updateGoal(geometry_msgs::msg::PoseStamped /*goal_pose*/)
 void Core::updateTirette(std_msgs::msg::Bool starting)
 {
     // The robot may boot without the tirette: "not inserted" alone must never start the match
-    const bool l_go = m_tirette_filter.update(starting.data);
-    if (l_go && (m_state == State::WAIT_TIRETTE || m_state == State::INIT_ODOM_TODO))
+    m_tirette_inserted = m_tirette_inserted || !starting.data;
+    if (starting.data && m_tirette_inserted && (m_state == State::WAIT_TIRETTE || m_state == State::INIT_ODOM_TODO))
     {
         m_pre_match_motion = false;
         RCLCPP_INFO_STREAM(this->get_logger(), "Go for launch!");
@@ -143,7 +144,7 @@ void Core::updateStratMovement(krabi_msgs::msg::StratMovement move)
     m_strat_movement_parameters = move;
     m_goal_pose = Pose(move.goal_pose.pose);
     m_goal_pose_stamped = move.goal_pose;
-    m_last_strat_movement = TiretteFilter::steadyNow();
+    m_last_strat_movement = std::chrono::steady_clock::now();
 }
 
 /**
@@ -230,7 +231,7 @@ Core::Core()
       [this](const std::shared_ptr<std_srvs::srv::SetBool::Request> req,
              std::shared_ptr<std_srvs::srv::SetBool::Response> res)
       {
-          m_last_strat_movement = TiretteFilter::steadyNow(); // (re)start the watchdog
+          m_last_strat_movement = std::chrono::steady_clock::now(); // (re)start the watchdog
           if (!req->data && m_state == State::WAIT_TIRETTE)
           {
               neutralizeStratMovement();
@@ -551,7 +552,7 @@ Core::State Core::Loop()
 
     // goal_strat crashed or froze while moving the robot before the match: stop everything
     if (m_pre_match_motion
-        && TiretteFilter::steadyNow() - m_last_strat_movement > PRE_MATCH_MOTION_TIMEOUT)
+        && std::chrono::steady_clock::now() - m_last_strat_movement > PRE_MATCH_MOTION_TIMEOUT)
     {
         RCLCPP_ERROR(this->get_logger(), "Pre-match motion: no strat_movement, stopping motors");
         m_pre_match_motion = false;

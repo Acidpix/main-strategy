@@ -171,14 +171,6 @@ TEST_F(CoreNodeTest, BootWithoutTiretteDoesNotStartMatch)
       << "tirette=True alone (never inserted) must not start the match";
 }
 
-TEST_F(CoreNodeTest, ShortInsertionDoesNotArmTheMatch)
-{
-    node_->Setup();
-    publish_tirette(node_, /*removed=*/false, 300); // contact bounce
-    publish_tirette(node_, /*removed=*/true, 1000);
-    EXPECT_EQ(node_->getState(), Core::State::WAIT_TIRETTE);
-}
-
 // Pre-match motion (recalage): motors enabled on request, cut if goal_strat goes silent
 TEST_F(CoreNodeTest, PreMatchMotionIsCutWhenStratMovementStops)
 {

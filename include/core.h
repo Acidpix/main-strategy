@@ -42,7 +42,6 @@
 
 #include "dnf_math.h"
 #include "krabilib/pose.h"
-#include "krabilib/tirette_filter.h"
 
 #include <diagnostic_updater/diagnostic_updater.hpp>
 
@@ -217,12 +216,13 @@ private:
     // waiting for the tirette. The match chrono is NOT started.
     rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr m_pre_match_motion_srv;
     std::atomic<bool> m_pre_match_motion{ false };
-    // steady clock (s) of the last strat_movement: pre-match motion is cut if it gets too old
-    double m_last_strat_movement = 0.;
+    // last strat_movement: pre-match motion is cut if it gets too old
+    std::chrono::steady_clock::time_point m_last_strat_movement;
     void neutralizeStratMovement();
 
-    // The match only starts once the tirette has been seen inserted, then removed
-    TiretteFilter m_tirette_filter;
+    // The robot may boot without the tirette: the match only starts once it has been seen
+    // inserted, then removed (krabi_gpio filters the contact bounces)
+    bool m_tirette_inserted = false;
 
     // cmd_vel while pushing against a wall. 0 = do not touch cmd_vel (real robot: the STM32
     // uses the PWM override). Only set in simulation, where Gazebo only listens to cmd_vel.
